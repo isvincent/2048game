@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>2048 數字方塊</title>
+<style>
+  :root{
+    --bg:#faf8ef; --panel:#bbada0; --empty:#cdc1b4; --text:#776e65;
+    --shadow:0 12px 30px rgba(80,60,40,.12);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0; min-height:100vh; font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+    background:linear-gradient(150deg,#fffaf2,#f4eadc); color:var(--text);
+    display:flex; justify-content:center; padding:24px 14px 42px;
+  }
+  .app{width:min(94vw,560px)}
+  header{display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
+  h1{font-size:clamp(48px,12vw,78px);line-height:.9;margin:8px 0 8px;font-weight:900;letter-spacing:-4px}
+  .score-wrap{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .score{
+    min-width:92px;background:#bbada0;color:#fff;border-radius:12px;padding:9px 12px;text-align:center;
+    box-shadow:var(--shadow)
+  }
+  .score small{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.9}
+  .score b{font-size:26px;line-height:1.1}
+  .intro{font-size:17px;line-height:1.55;margin:10px 0 14px}
+  .toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+  button{
+    border:0;border-radius:11px;background:#8f7a66;color:#fff;padding:11px 16px;font:700 15px inherit;
+    cursor:pointer;box-shadow:0 6px 15px rgba(90,70,50,.12);transition:.15s transform,.15s opacity
+  }
+  button:active{transform:scale(.97)}
+  button.secondary{background:#a99b8c}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .board{
+    position:relative;background:var(--panel);padding:12px;border-radius:18px;display:grid;
+    grid-template-columns:repeat(4,1fr);gap:10px;box-shadow:var(--shadow);touch-action:none;user-select:none
+  }
+  .cell,.tile{
+    aspect-ratio:1;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  }
+  .cell{background:rgba(238,228,218,.35)}
+  .tile-layer{
+    position:absolute;inset:12px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);
+    gap:10px;pointer-events:none
+  }
+  .tile{
+    font-weight:900;font-size:clamp(28px,8vw,48px);color:#776e65;background:#eee4da;
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.04),0 3px 8px rgba(0,0,0,.07);
+    animation:pop .14s ease-out
+  }
+  .tile[data-v="4"]{background:#ede0c8}
+  .tile[data-v="8"]{background:#f2b179;color:#f9f6f2}
+  .tile[data-v="16"]{background:#f59563;color:#f9f6f2}
+  .tile[data-v="32"]{background:#f67c5f;color:#f9f6f2}
+  .tile[data-v="64"]{background:#f65e3b;color:#f9f6f2}
+  .tile[data-v="128"]{background:#edcf72;color:#f9f6f2;font-size:clamp(24px,7vw,42px)}
+  .tile[data-v="256"]{background:#edcc61;color:#f9f6f2;font-size:clamp(24px,7vw,42px)}
+  .tile[data-v="512"]{background:#edc850;color:#f9f6f2;font-size:clamp(24px,7vw,42px)}
+  .tile[data-v="1024"]{background:#edc53f;color:#f9f6f2;font-size:clamp(20px,6vw,36px)}
+  .tile[data-v="2048"]{background:#edc22e;color:#fff;font-size:clamp(20px,6vw,36px);box-shadow:0 0 24px rgba(237,194,46,.55)}
+  .tile.super{background:#3c3a32;color:#fff;font-size:clamp(18px,5vw,31px)}
+  @keyframes pop{from{transform:scale(.72);opacity:.4}to{transform:scale(1);opacity:1}}
+  .status{
+    min-height:54px;margin-top:13px;padding:12px 14px;border-radius:13px;background:#fff7ea;
+    font-size:15px;line-height:1.5;box-shadow:0 6px 18px rgba(80,60,40,.08)
+  }
+  .help{margin-top:14px;font-size:14px;line-height:1.7;color:#8a7f74}
+  .kbd{display:inline-block;padding:1px 7px;border:1px solid #cfc4b8;border-bottom-width:3px;border-radius:6px;background:#fff;font-weight:800}
+  .overlay{
+    position:absolute;inset:0;border-radius:18px;background:rgba(238,228,218,.80);
+    display:none;align-items:center;justify-content:center;text-align:center;padding:26px;z-index:5
+  }
+  .overlay.show{display:flex}
+  .overlay-box h2{font-size:42px;margin:0 0 8px}
+  .overlay-box p{font-size:17px;margin:0 0 14px}
+  @media (max-width:430px){
+    body{padding-top:14px}.app{width:100%}
+    header{align-items:center}.score{min-width:78px;padding:8px}.score b{font-size:21px}
+    .board{padding:9px;gap:7px}.tile-layer{inset:9px;gap:7px}
+    .cell,.tile{border-radius:9px}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div><h1>2048</h1></div>
+    <div class="score-wrap">
+      <div class="score"><small>分數</small><b id="score">0</b></div>
+      <div class="score"><small>最高分</small><b id="best">0</b></div>
+    </div>
+  </header>
+
+  <p class="intro">移動方塊，讓相同數字合併。挑戰組合出 <b>2048</b>！</p>
+
+  <div class="toolbar">
+    <button id="newBtn">重新開始</button>
+    <button id="undoBtn" class="secondary">復原一步</button>
+    <button id="soundBtn" class="secondary">🔊 音效：開</button>
+  </div>
+
+  <section class="board" id="board" aria-label="2048 遊戲棋盤">
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="tile-layer" id="tileLayer"></div>
+    <div class="overlay" id="overlay">
+      <div class="overlay-box">
+        <h2 id="overlayTitle">遊戲結束</h2>
+        <p id="overlayText">再試一次，挑戰更高分！</p>
+        <button id="overlayBtn">再玩一次</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="status" id="status">電腦可用方向鍵或 WASD；手機與平板可在棋盤上滑動。</div>
+
+  <div class="help">
+    操作：<span class="kbd">↑</span> <span class="kbd">↓</span> <span class="kbd">←</span> <span class="kbd">→</span>
+    或 <span class="kbd">W</span> <span class="kbd">A</span> <span class="kbd">S</span> <span class="kbd">D</span>。
+    遊戲進度與最高分會自動儲存在此瀏覽器。
+  </div>
+</main>
+
+<script>
+(() => {
+  const SIZE=4;
+  let grid=[], score=0, best=Number(localStorage.getItem('2048-best')||0);
+  let previous=null, won=false, soundOn=true;
+  const scoreEl=document.getElementById('score'), bestEl=document.getElementById('best');
+  const tileLayer=document.getElementById('tileLayer'), undoBtn=document.getElementById('undoBtn');
+  const statusEl=document.getElementById('status'), overlay=document.getElementById('overlay');
+  const overlayTitle=document.getElementById('overlayTitle'), overlayText=document.getElementById('overlayText');
+  bestEl.textContent=best;
+
+  function emptyGrid(){return Array.from({length:SIZE},()=>Array(SIZE).fill(0))}
+  function clone(g){return g.map(r=>r.slice())}
+  function save(){
+    localStorage.setItem('2048-state',JSON.stringify({grid,score,won}));
+    localStorage.setItem('2048-best',String(best));
+  }
+  function load(){
+    try{
+      const s=JSON.parse(localStorage.getItem('2048-state'));
+      if(s && Array.isArray(s.grid) && s.grid.length===4){grid=s.grid;score=s.score||0;won=!!s.won;return true}
+    }catch(e){}
+    return false;
+  }
+  function newGame(){
+    grid=emptyGrid();score=0;previous=null;won=false;overlay.classList.remove('show');
+    addRandom();addRandom();render();save();statusEl.textContent='新遊戲開始！把相同數字合併，挑戰 2048。';
+  }
+  function addRandom(){
+    const empties=[];
+    for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(!grid[r][c])empties.push([r,c]);
+    if(!empties.length)return;
+    const [r,c]=empties[Math.floor(Math.random()*empties.length)];
+    grid[r][c]=Math.random()<.9?2:4;
+  }
+  function render(){
+    tileLayer.innerHTML='';
+    for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+      const v=grid[r][c]; if(!v)continue;
+      const d=document.createElement('div');
+      d.className='tile'+(v>2048?' super':'');
+      d.dataset.v=String(v); d.textContent=v;
+      d.style.gridRow=(r+1); d.style.gridColumn=(c+1);
+      tileLayer.appendChild(d);
+    }
+    scoreEl.textContent=score.toLocaleString();
+    if(score>best){best=score;bestEl.textContent=best.toLocaleString()}
+    undoBtn.disabled=!previous;
+  }
+  function compress(line){
+    const vals=line.filter(Boolean), out=[], merged=[];
+    for(let i=0;i<vals.length;i++){
+      if(vals[i]===vals[i+1]){
+        const v=vals[i]*2;out.push(v);score+=v;merged.push(v);i++;
+      }else out.push(vals[i]);
+    }
+    while(out.length<SIZE)out.push(0);
+    return {line:out,merged};
+  }
+  function arraysEqual(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+  function move(dir){
+    if(overlay.classList.contains('show') && isGameOver()) return;
+    const before=clone(grid), beforeScore=score, mergedAll=[];
+    let next=emptyGrid();
+
+    for(let i=0;i<SIZE;i++){
+      let line;
+      if(dir==='left'||dir==='right') line=grid[i].slice();
+      else line=grid.map(row=>row[i]);
+      if(dir==='right'||dir==='down') line.reverse();
+      const res=compress(line); let out=res.line;
+      mergedAll.push(...res.merged);
+      if(dir==='right'||dir==='down') out=out.slice().reverse();
+      if(dir==='left'||dir==='right') next[i]=out;
+      else for(let r=0;r<SIZE;r++) next[r][i]=out[r];
+    }
+    if(arraysEqual(before,next)){score=beforeScore;return;}
+    previous={grid:before,score:beforeScore,won};
+    grid=next;addRandom();render();save();beep(mergedAll.length?520:320, mergedAll.length?.07:.035);
+    if(mergedAll.length)statusEl.textContent=`漂亮！這一步完成 ${mergedAll.length} 次合併。`;
+
+    if(!won && grid.some(row=>row.some(v=>v>=2048))){
+      won=true;save();showOverlay('達成 2048！','恭喜完成目標！你可以重新開始，或繼續挑戰更大的數字。',false);
+    }else if(isGameOver()){
+      showOverlay('遊戲結束',`本局分數：${score.toLocaleString()}。再試一次，挑戰更高分！`,true);
+    }
+  }
+  function isGameOver(){
+    for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+      if(!grid[r][c])return false;
+      if(r<SIZE-1&&grid[r][c]===grid[r+1][c])return false;
+      if(c<SIZE-1&&grid[r][c]===grid[r][c+1])return false;
+    }
+    return true;
+  }
+  function showOverlay(title,text,gameOver){
+    overlayTitle.textContent=title;overlayText.textContent=text;overlay.classList.add('show');
+    document.getElementById('overlayBtn').textContent=gameOver?'再玩一次':'繼續遊戲';
+    document.getElementById('overlayBtn').onclick=()=>gameOver?newGame():overlay.classList.remove('show');
+    beep(gameOver?180:720,.12);
+  }
+  function undo(){
+    if(!previous)return;
+    grid=clone(previous.grid);score=previous.score;won=previous.won;previous=null;
+    overlay.classList.remove('show');render();save();statusEl.textContent='已復原上一步。';beep(260,.05);
+  }
+  function beep(freq=440,dur=.05){
+    if(!soundOn)return;
+    try{
+      const ctx=new (window.AudioContext||window.webkitAudioContext)();
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.frequency.value=freq;o.type='sine';g.gain.setValueAtTime(.035,ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);
+      o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur);
+    }catch(e){}
+  }
+
+  document.addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase(), map={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
+    if(map[k]){e.preventDefault();move(map[k])}
+  });
+  let sx=0,sy=0;
+  const board=document.getElementById('board');
+  board.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+  board.addEventListener('pointerup',e=>{
+    const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<28)return;
+    move(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+  });
+  document.getElementById('newBtn').onclick=()=>{if(confirm('確定要重新開始嗎？目前進度會被清除。'))newGame()};
+  document.getElementById('undoBtn').onclick=undo;
+  document.getElementById('soundBtn').onclick=e=>{
+    soundOn=!soundOn;e.currentTarget.textContent=soundOn?'🔊 音效：開':'🔇 音效：關';
+    if(soundOn)beep(440,.05);
+  };
+
+  if(!load()){newGame()}else{render();if(isGameOver())showOverlay('遊戲結束',`本局分數：${score.toLocaleString()}。`,true)}
+})();
+</script>
+</body>
+</html>
